@@ -7,6 +7,16 @@ namespace Soenneker.Extensions.DateTime.Quarter.Tests;
 public class DateTimeQuarterExtensionTests : UnitTest
 {
     [Test]
+    public void Adjacent_quarter_ends_use_the_last_tick_of_the_target_period()
+    {
+        var value = new System.DateTime(2024, 7, 15, 12, 0, 0, DateTimeKind.Utc);
+        value.AddMonths(-3).ToEndOfPreviousQuarter().Should().Be(new System.DateTime(2024, 4, 1).AddTicks(-1));
+        value.ToEndOfNextQuarter().Should().Be(new System.DateTime(2025, 1, 1).AddTicks(-1));
+        value.ToEndOfNextQuarter().Kind.Should().Be(DateTimeKind.Utc);
+        System.DateTime.MaxValue.AddMonths(-3).ToEndOfNextQuarter().Should().Be(System.DateTime.MaxValue);
+    }
+
+    [Test]
     public void Time_zone_quarter_boundaries_handle_year_rollover()
     {
         var value = new System.DateTime(2023, 11, 15, 12, 0, 0, DateTimeKind.Utc);

@@ -64,8 +64,10 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToEndOfNextQuarter(this System.DateTime dateTime)
     {
-        System.DateTime result = dateTime.ToEndOf(UnitOfTime.Quarter).AddMonths(3);
-        return result;
+        // The following month may lie beyond DateTime.MaxValue.
+        System.DateTime lastMonth = dateTime.ToStartOfNextQuarter().AddMonths(2);
+        int days = System.DateTime.DaysInMonth(lastMonth.Year, lastMonth.Month);
+        return lastMonth.AddTicks(days * System.TimeSpan.TicksPerDay - 1);
     }
 
     /// <summary>
@@ -76,8 +78,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToEndOfPreviousQuarter(this System.DateTime dateTime)
     {
-        System.DateTime result = dateTime.ToEndOf(UnitOfTime.Quarter).AddMonths(-3);
-        return result;
+        return dateTime.ToStartOfQuarter().AddTicks(-1);
     }
 
     /// <summary>
