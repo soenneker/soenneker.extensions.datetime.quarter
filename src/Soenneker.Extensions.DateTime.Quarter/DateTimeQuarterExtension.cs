@@ -1,5 +1,4 @@
 using System.Diagnostics.Contracts;
-using Soenneker.Enums.UnitOfTime;
 
 namespace Soenneker.Extensions.DateTime.Quarter;
 
@@ -16,8 +15,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToStartOfQuarter(this System.DateTime dateTime)
     {
-        System.DateTime result = dateTime.ToStartOf(UnitOfTime.Quarter);
-        return result;
+        return new System.DateTime(dateTime.Year, (dateTime.Month - 1) / 3 * 3 + 1, 1, 0, 0, 0, dateTime.Kind);
     }
 
     /// <summary>
@@ -28,8 +26,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToStartOfNextQuarter(this System.DateTime dateTime)
     {
-        System.DateTime result = dateTime.ToStartOf(UnitOfTime.Quarter).AddMonths(3);
-        return result;
+        return dateTime.ToStartOfQuarter().AddMonths(3);
     }
 
     /// <summary>
@@ -40,8 +37,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToStartOfPreviousQuarter(this System.DateTime dateTime)
     {
-        System.DateTime result = dateTime.ToStartOf(UnitOfTime.Quarter).AddMonths(-3);
-        return result;
+        return dateTime.ToStartOfQuarter().AddMonths(-3);
     }
 
     /// <summary>
@@ -52,8 +48,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToEndOfQuarter(this System.DateTime dateTime)
     {
-        System.DateTime result = dateTime.ToEndOf(UnitOfTime.Quarter);
-        return result;
+        return dateTime.ToStartOfQuarter().AddMonths(3).AddTicks(-1);
     }
 
     /// <summary>
