@@ -153,6 +153,9 @@ public static class DateTimeQuarterExtension
         System.DateTime utcInstant = utc.Kind == System.DateTimeKind.Utc
             ? utc
             : System.DateTime.SpecifyKind(utc, System.DateTimeKind.Utc);
+        if (ReferenceEquals(timeZoneInfo, System.TimeZoneInfo.Utc))
+            return utcInstant.ToStartOfQuarter().AddMonths(quarterOffset * 3);
+
         System.DateTime local = System.TimeZoneInfo.ConvertTimeFromUtc(utcInstant, timeZoneInfo);
         int quarterStartMonth = ((local.Month - 1) / 3) * 3 + 1;
         var boundary = new System.DateTime(local.Year, quarterStartMonth, 1, 0, 0, 0, System.DateTimeKind.Unspecified).AddMonths(quarterOffset * 3);
