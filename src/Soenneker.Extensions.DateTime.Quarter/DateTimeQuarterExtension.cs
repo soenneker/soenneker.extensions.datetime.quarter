@@ -15,7 +15,8 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToStartOfQuarter(this System.DateTime dateTime)
     {
-        return new System.DateTime(dateTime.Year, (dateTime.Month - 1) / 3 * 3 + 1, 1, 0, 0, 0, dateTime.Kind);
+        (int year, int month, _) = dateTime;
+        return new System.DateTime(year, (month - 1) / 3 * 3 + 1, 1, 0, 0, 0, dateTime.Kind);
     }
 
     /// <summary>
@@ -154,11 +155,15 @@ public static class DateTimeQuarterExtension
             ? utc
             : System.DateTime.SpecifyKind(utc, System.DateTimeKind.Utc);
         if (ReferenceEquals(timeZoneInfo, System.TimeZoneInfo.Utc))
-            return utcInstant.ToStartOfQuarter().AddMonths(quarterOffset * 3);
+        {
+            System.DateTime start = utcInstant.ToStartOfQuarter();
+            return quarterOffset == 0 ? start : start.AddMonths(quarterOffset * 3);
+        }
 
         System.DateTime local = System.TimeZoneInfo.ConvertTimeFromUtc(utcInstant, timeZoneInfo);
-        int quarterStartMonth = ((local.Month - 1) / 3) * 3 + 1;
-        var boundary = new System.DateTime(local.Year, quarterStartMonth, 1, 0, 0, 0, System.DateTimeKind.Unspecified).AddMonths(quarterOffset * 3);
+        System.DateTime boundary = System.DateTime.SpecifyKind(local.ToStartOfQuarter(), System.DateTimeKind.Unspecified);
+        if (quarterOffset != 0)
+            boundary = boundary.AddMonths(quarterOffset * 3);
 
         while (timeZoneInfo.IsInvalidTime(boundary))
             boundary = boundary.AddMinutes(1);
