@@ -27,7 +27,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToStartOfNextQuarter(this System.DateTime dateTime)
     {
-        return dateTime.ToStartOfQuarter().AddMonths(3);
+        return ShiftQuarterStart(dateTime, 1);
     }
 
     /// <summary>
@@ -38,7 +38,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToStartOfPreviousQuarter(this System.DateTime dateTime)
     {
-        return dateTime.ToStartOfQuarter().AddMonths(-3);
+        return ShiftQuarterStart(dateTime, -1);
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public static class DateTimeQuarterExtension
     [Pure]
     public static System.DateTime ToEndOfQuarter(this System.DateTime dateTime)
     {
-        return dateTime.ToStartOfQuarter().AddMonths(3).AddTicks(-1);
+        return ShiftQuarterStart(dateTime, 1).AddTicks(-1);
     }
 
     /// <summary>
@@ -61,6 +61,10 @@ public static class DateTimeQuarterExtension
     public static System.DateTime ToEndOfNextQuarter(this System.DateTime dateTime)
     {
         // The following month may lie beyond DateTime.MaxValue.
+        // The last representable period can end without a representable following midnight.
+        if (dateTime.Year != 9999)
+            return ShiftQuarterStart(dateTime, 2).AddTicks(-1);
+
         System.DateTime lastMonth = dateTime.ToStartOfNextQuarter().AddMonths(2);
         int days = System.DateTime.DaysInMonth(lastMonth.Year, lastMonth.Month);
         return lastMonth.AddTicks(days * System.TimeSpan.TicksPerDay - 1);
@@ -156,15 +160,27 @@ public static class DateTimeQuarterExtension
             : System.DateTime.SpecifyKind(utc, System.DateTimeKind.Utc);
         if (ReferenceEquals(timeZoneInfo, System.TimeZoneInfo.Utc))
         {
-            System.DateTime start = utcInstant.ToStartOfQuarter();
-            return quarterOffset == 0 ? start : start.AddMonths(quarterOffset * 3);
+            return quarterOffset == 0 ? utcInstant.ToStartOfQuarter() : ShiftQuarterStart(utcInstant, quarterOffset);
         }
 
         System.DateTime local = System.TimeZoneInfo.ConvertTimeFromUtc(utcInstant, timeZoneInfo);
-        System.DateTime boundary = System.DateTime.SpecifyKind(local.ToStartOfQuarter(), System.DateTimeKind.Unspecified);
-        if (quarterOffset != 0)
-            boundary = boundary.AddMonths(quarterOffset * 3);
+        System.DateTime start = quarterOffset == 0 ? local.ToStartOfQuarter() : ShiftQuarterStart(local, quarterOffset);
+        System.DateTime boundary = System.DateTime.SpecifyKind(start, System.DateTimeKind.Unspecified);
 
+        if (ReferenceEquals(_lastBoundary.Zone, timeZoneInfo) && _lastBoundary.Local == boundary)
+            return _lastBoundary.Utc;
+
+        System.DateTime resolved = ResolveUncached(boundary, timeZoneInfo);
+        _lastBoundary = (timeZoneInfo, boundary, resolved);
+        return resolved;
+    }
+
+    // Only the most recent successful conversion is retained on each thread.
+    [System.ThreadStatic]
+    private static (System.TimeZoneInfo? Zone, System.DateTime Local, System.DateTime Utc) _lastBoundary;
+
+    private static System.DateTime ResolveUncached(System.DateTime boundary, System.TimeZoneInfo timeZoneInfo)
+    {
         while (timeZoneInfo.IsInvalidTime(boundary))
             boundary = boundary.AddMinutes(1);
 
@@ -176,5 +192,28 @@ public static class DateTimeQuarterExtension
         }
 
         return System.TimeZoneInfo.ConvertTimeToUtc(boundary, timeZoneInfo);
+    }
+
+    private static System.DateTime ShiftQuarterStart(System.DateTime dateTime, int quarterOffset)
+    {
+        (int year, int month, _) = dateTime;
+
+        // Preserve the original validation order near the representable limits.
+        if (year is 1 or 9999)
+            return dateTime.ToStartOfQuarter().AddMonths(quarterOffset * 3);
+
+        int target = ((month - 1) / 3 + quarterOffset) * 3 + 1;
+        if (target > 12)
+        {
+            target -= 12;
+            year++;
+        }
+        else if (target < 1)
+        {
+            target += 12;
+            year--;
+        }
+
+        return new System.DateTime(year, target, 1, 0, 0, 0, dateTime.Kind);
     }
 }
